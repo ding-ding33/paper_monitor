@@ -1,0 +1,79 @@
+name: paper-catcher-daily
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run without email send"
+        required: false
+        default: "false"
+  schedule:
+    # 01:10 UTC daily. Adjust if needed.
+    - cron: "10 1 * * *"
+
+jobs:
+  run-paper-catcher:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Restore previous cache state
+        uses: actions/cache@v4
+        with:
+          path: paper_catcher/cache.json
+          key: paper-catcher-cache-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            paper-catcher-cache-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r paper_catcher/requirements.txt
+
+      - name: Run pipeline
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_BASE_URL: ${{ vars.DEEPSEEK_BASE_URL }}
+          DEEPSEEK_MODEL: ${{ vars.DEEPSEEK_MODEL }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_USE_TLS: ${{ vars.SMTP_USE_TLS }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          ARXIV_CATEGORIES: ${{ vars.ARXIV_CATEGORIES }}
+          KEYWORD_PROFILE: ${{ vars.KEYWORD_PROFILE }}
+          MUST_KEYWORDS: ${{ vars.MUST_KEYWORDS }}
+          BOOST_KEYWORDS: ${{ vars.BOOST_KEYWORDS }}
+          EXCLUDE_KEYWORDS: ${{ vars.EXCLUDE_KEYWORDS }}
+          RESEARCH_FOCUS: ${{ vars.RESEARCH_FOCUS }}
+          FETCH_WINDOW_HOURS: ${{ vars.FETCH_WINDOW_HOURS }}
+          FETCH_MAX_RESULTS: ${{ vars.FETCH_MAX_RESULTS }}
+          PREFILTER_KEEP_TOP_N: ${{ vars.PREFILTER_KEEP_TOP_N }}
+          DAILY_MAX_LLM_CALLS: ${{ vars.DAILY_MAX_LLM_CALLS }}
+          SUMMARY_WORD_LIMIT: ${{ vars.SUMMARY_WORD_LIMIT }}
+          RECOMMEND_SCORE_THRESHOLD: ${{ vars.RECOMMEND_SCORE_THRESHOLD }}
+          HIGH_SCORE_THRESHOLD: ${{ vars.HIGH_SCORE_THRESHOLD }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            python -m paper_catcher.main --dry-run
+          else
+            python -m paper_catcher.main
+          fi
+
+      - name: Upload daily report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-catcher-report
+          path: paper_catcher/out/daily_brief.md
+          if-no-files-found: warn

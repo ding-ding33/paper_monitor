@@ -1,0 +1,85 @@
+# arXiv monitor agent notes
+
+## Quick start
+
+1. Install dependencies:
+	pip install -r paper_catcher/requirements.txt
+2. Copy env template and fill secrets:
+	copy paper_catcher/.env.example .env
+3. Dry run (no email):
+	python -m paper_catcher.main --dry-run
+4. Real run (send email):
+	python -m paper_catcher.main
+
+## GitHub Actions deployment
+
+Workflow file:
+
+d:/agent/.github/workflows/paper_catcher.yml
+
+Required repository secrets:
+
+- DEEPSEEK_API_KEY
+- SMTP_HOST
+- SMTP_PORT
+- SMTP_USER
+- SMTP_PASSWORD
+- EMAIL_FROM
+- EMAIL_TO
+
+Recommended repository variables:
+
+- DEEPSEEK_BASE_URL=https://api.deepseek.com
+- DEEPSEEK_MODEL=deepseek-chat
+- KEYWORD_PROFILE=rgbt_strict
+- ARXIV_CATEGORIES=cs.cv,cs.lg
+- RESEARCH_FOCUS=RGBT multi-modal tracking, computer vision multimodal learning
+- FETCH_MAX_RESULTS=120
+- FETCH_WINDOW_HOURS=32
+- PREFILTER_KEEP_TOP_N=30
+- DAILY_MAX_LLM_CALLS=50
+- SUMMARY_WORD_LIMIT=110
+- RECOMMEND_SCORE_THRESHOLD=70
+- HIGH_SCORE_THRESHOLD=85
+
+Manual run:
+
+- Actions -> paper-catcher-daily -> Run workflow
+- Set dry_run=true for test without email sending
+
+## RGBT keyword tuning
+
+Default strategy in config.py uses stricter RGBT tracking terms.
+
+Option A: just switch profile (recommended)
+
+- KEYWORD_PROFILE=rgbt_strict   (more precise)
+- KEYWORD_PROFILE=rgbt_balanced (broader recall)
+
+Option B: fully custom keywords (override profile)
+
+- MUST_KEYWORDS=tracking
+- BOOST_KEYWORDS=rgbt,rgb-t,thermal,infrared,visible-infrared,multi-modal tracking,cross-modal tracking,fusion tracking,gtot,rgbt234,lasher,vtuav
+- EXCLUDE_KEYWORDS=medical,music,speech,audio,asr
+
+Tips:
+
+- If irrelevant papers are high, add stricter MUST_KEYWORDS and more EXCLUDE_KEYWORDS.
+- If too few papers are found, reduce MUST_KEYWORDS and expand BOOST_KEYWORDS.
+
+## Windows Task Scheduler
+
+Recommended command:
+
+python -m paper_catcher.main
+
+Working directory:
+
+d:\agent
+
+## Important: can it run while PC is turned off?
+
+- If the machine is fully shut down, scheduled tasks will NOT run.
+- If the machine is sleeping, tasks can run only when "Wake the computer to run this task" is enabled.
+- To run at a fixed time while you are away, keep PC sleeping (not shutdown) plus wake timer enabled.
+- Alternative: use GitHub Actions or a cloud VM for true always-on scheduling.

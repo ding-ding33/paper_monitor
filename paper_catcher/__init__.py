@@ -1,0 +1,1 @@
+"""Paper catcher package."""
